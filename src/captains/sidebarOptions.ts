@@ -1,4 +1,4 @@
-import { ProjectIconColor } from "@t3tools/contracts";
+import { ProjectIconColor } from "@t3tools/contracts/project";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

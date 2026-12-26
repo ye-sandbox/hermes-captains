@@ -3,13 +3,10 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
-import type {
-  ContextMenuItem,
-  EnvironmentId,
-  ScopedProjectRef,
-  ScopedThreadRef,
-  ThreadGroup,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import { useNavigate } from "@tanstack/react-router";
 import {
   CalendarClockIcon,
@@ -38,7 +35,8 @@ import { ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { cn, randomUUID } from "~/lib/utils";
 import { CalendarView } from "./CalendarView";
-import { CaptainCard, moodOf, nextRunLabel, PresenceBadge } from "./CaptainCard";
+import { CaptainCard, moodOf, nextRunLabel, PostureBadge, PresenceBadge } from "./CaptainCard";
+import { detectPosture, stripPostureTag } from "./hermes";
 import { CaptainDialog, SectionDialog } from "./CaptainDialog";
 import {
   activityOf,
@@ -601,8 +599,9 @@ export function CaptainSidebar(props: CaptainSidebarProps) {
         </span>
       );
     return (
-      [captain.role, machineOf(captain.thread.environmentId)].filter(Boolean).join(" · ") ||
-      "Captain"
+      [stripPostureTag(captain.role), machineOf(captain.thread.environmentId)]
+        .filter(Boolean)
+        .join(" · ") || "Captain"
     );
   };
 
@@ -673,8 +672,14 @@ export function CaptainSidebar(props: CaptainSidebarProps) {
               </span>
             </span>
             <span className={cn("min-w-0 flex-1", isTiny && "flex items-baseline gap-2")}>
-              <span className="block truncate font-medium text-sm" dir="auto">
-                {thread.title}
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate font-medium text-sm" dir="auto">
+                  {thread.title}
+                </span>
+                {(() => {
+                  const posture = detectPosture(captain.role, thread.title);
+                  return posture ? <PostureBadge posture={posture} compact /> : null;
+                })()}
               </span>
               <span
                 className={cn(
@@ -805,6 +810,16 @@ export function CaptainSidebar(props: CaptainSidebarProps) {
         {captain.workers.length > 0 && !isTiny ? (
           <span className="absolute end-1 top-1">{crewToggle(captain)}</span>
         ) : null}
+        {!isTiny
+          ? (() => {
+              const posture = detectPosture(captain.role, thread.title);
+              return posture ? (
+                <span className="pointer-events-none absolute start-1 top-1">
+                  <PostureBadge posture={posture} compact />
+                </span>
+              ) : null;
+            })()
+          : null}
       </div>
     );
   };

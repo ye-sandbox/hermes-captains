@@ -1,4 +1,4 @@
-import type { ProjectIconColor } from "@t3tools/contracts";
+import type { ProjectIconColor } from "@t3tools/contracts/project";
 
 interface Sprite {
   /** The Lucide icon stored on the captain's group: other clients draw that icon. */

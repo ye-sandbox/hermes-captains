@@ -5,15 +5,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-  RuntimeMode,
-  ScheduledTask,
-  ThreadGroup,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { useMessages } from "gt-react";
 
 import { newMessageId, newThreadId, randomUUID } from "../../lib/utils";
@@ -34,6 +30,7 @@ import {
   type Section,
   sectionKeyOf,
 } from "./captains.logic";
+import { type AgentPosture } from "./hermes";
 import { showMove } from "./pendingMoves";
 import { type Routine, type RoutineDraft, routineSchedule } from "./routines";
 
@@ -49,6 +46,9 @@ export interface NewCaptain extends NamedTraits {
   readonly modelSelection: ModelSelection;
   readonly runtimeMode: RuntimeMode;
   readonly routine: { readonly draft: RoutineDraft; readonly label: string } | null;
+  readonly posture?: AgentPosture | null;
+  readonly skills?: ReadonlyArray<string>;
+  readonly mcpHint?: string | null;
 }
 
 const QUIET = { reportFailure: false } as const;
@@ -195,6 +195,9 @@ export function useCaptainActions() {
             machine: input.machine,
             project: input.project?.title ?? null,
             routine: input.routine?.label ?? null,
+            posture: input.posture ?? null,
+            skills: input.skills ?? [],
+            mcpHint: input.mcpHint ?? null,
           }),
           attachments: [],
         },

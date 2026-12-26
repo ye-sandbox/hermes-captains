@@ -1,5 +1,7 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { EnvironmentId, type ScheduledTask, ThreadGroup, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -18,6 +20,7 @@ import {
   threadKeyOf,
   WORKING_KEY,
 } from "./captains.logic";
+import { detectPosture, detectPrecheckSignal, stripPostureTag, withPostureTag } from "./hermes";
 import { DEFAULT_ROUTINE, plannedRuns, routineSchedule } from "./routines";
 import { SPRITES } from "./sprites";
 import { STARTERS } from "./starters";
@@ -181,12 +184,53 @@ describe("captains", () => {
   it("starts captains with a face that exists and a name and subtitle that fit", () => {
     for (const starter of STARTERS) {
       expect(SPRITES.map(({ icon }) => icon)).toContain(starter.look.name);
-      const group = captainGroup(ThreadId.make("cap"), { ...starter, section: null });
+      const group = captainGroup(ThreadId.make("cap"), {
+        ...starter,
+        section: starter.section ?? null,
+      });
       expect(parseCaptainGroupName(group.name)).toMatchObject({
         title: starter.name,
         role: starter.role,
       });
+      if (starter.posture) {
+        expect(detectPosture(starter.role, starter.name)).toBe(starter.posture);
+      }
     }
+  });
+
+  it("parses Hermes posture tags and pre-check signals", () => {
+    expect(detectPosture("[RO] Logs & incidents")).toBe("RO");
+    expect(detectPosture("[SBX] Skills & tests")).toBe("SBX");
+    expect(detectPosture("[OPS] Infra ops")).toBe("OPS");
+    expect(detectPosture("Custom role", "sec-triage")).toBe("RO");
+    expect(stripPostureTag("[RO] Portfolio chief")).toBe("Portfolio chief");
+    expect(withPostureTag("Very long infrastructure operations role text", "OPS").length).toBeLessThanOrEqual(32);
+
+    expect(detectPrecheckSignal("Dispatch Candidate: repo=org/app task_id=01.1")?.kind).toBe("steward");
+    expect(detectPrecheckSignal("Escalation Candidate: restart service")?.kind).toBe("escalation");
+    expect(detectPrecheckSignal("victorialogs_hourly_check detected spike")?.kind).toBe("victorialogs");
+    expect(detectPrecheckSignal("infra-agent-check issues_detected")?.kind).toBe("sec-triage");
+    expect(detectPrecheckSignal("[SILENT]")?.kind).toBe("silent");
+    expect(detectPrecheckSignal("Normal reply")).toBeNull();
+  });
+
+  it("includes posture and dual-layer memory guidance in captainBrief", () => {
+    const brief = captainBrief({
+      threadId: ThreadId.make("obs-1"),
+      traits: { ...traits, name: "obs", role: "[RO] Logs & incidents" },
+      job: "Correlate logs",
+      machine: "Linux",
+      project: null,
+      routine: null,
+      posture: "RO",
+      skills: ["incident-triage"],
+      mcpHint: "infra-agent (observer)",
+    });
+    expect(brief).toContain("Posture & guardrails (RO: Read-only)");
+    expect(brief).toContain("vaultx-memory");
+    expect(brief).toContain("memory_search");
+    expect(brief).not.toContain("memory_record");
+    expect(brief).toContain("source: \"t3code:obs\"");
   });
 });
 

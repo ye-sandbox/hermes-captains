@@ -1,11 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   type ScheduledTask,
   type ScheduledTaskUpsertSchedule,
   scheduledTaskThreadMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/scheduledTask";
 import { AsyncResult } from "effect/reactivity";
 
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";

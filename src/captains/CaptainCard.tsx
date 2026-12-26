@@ -1,7 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { getLocale } from "gt-react";
-import { ActivityIcon, CalendarClockIcon, LaptopIcon, MessageCircleIcon } from "lucide-react";
+import { ActivityIcon, CalendarClockIcon, LaptopIcon, MessageCircleIcon, ZapIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
@@ -13,6 +13,14 @@ import {
   previewText,
   threadKeyOf,
 } from "./captains.logic";
+import {
+  type AgentPosture,
+  detectPosture,
+  detectPrecheckSignal,
+  POSTURE_META,
+  type PrecheckSignal,
+  stripPostureTag,
+} from "./hermes";
 import { type Mood, PixelAvatar } from "./PixelAvatar";
 
 type Thread = EnvironmentThreadShell;
@@ -53,16 +61,50 @@ export function PresenceBadge({ presence }: { presence: CaptainPresence }) {
   );
 }
 
-/** What a captain last said and last did. Thread rows carry neither, so this loads the thread. */
-function useLatest(thread: Thread): { words: string | null; doing: string | null } {
+export function PostureBadge({
+  posture,
+  compact = false,
+}: {
+  posture: AgentPosture;
+  compact?: boolean;
+}) {
+  const meta = POSTURE_META[posture];
+  return (
+    <span
+      title={`${meta.label}: ${meta.description}`}
+      className={cn(
+        "inline-flex shrink-0 items-center rounded border font-mono font-semibold uppercase tracking-wide",
+        compact ? "px-1 py-0 text-[9px] leading-3.5" : "px-1.5 py-0.5 text-[10px] leading-3",
+        meta.badgeClass,
+      )}
+    >
+      {meta.code}
+    </span>
+  );
+}
+
+/** What a captain last said, last did, and whether a hermes-agents pre-check triggered it. */
+function useLatest(thread: Thread): {
+  words: string | null;
+  doing: string | null;
+  precheck: PrecheckSignal | null;
+} {
   const items = useThreadVisibleTurnItems(scopeThreadRef(thread.environmentId, thread.id));
   const said = items.findLast(
     ({ item }) => item.type === "assistant_message" && item.text.trim().length > 0,
   );
   const last = items.at(-1);
+  const lastUser = items.findLast(
+    ({ item }) => item.type === "user_message" && item.text.trim().length > 0,
+  );
+  const userSignal =
+    lastUser?.item.type === "user_message" ? detectPrecheckSignal(lastUser.item.text) : null;
+  const assistantSignal =
+    said?.item.type === "assistant_message" ? detectPrecheckSignal(said.item.text) : null;
   return {
     words: said?.item.type === "assistant_message" ? previewText(said.item.text) || null : null,
     doing: last ? doingNow(last.item) : null,
+    precheck: assistantSignal ?? userSignal,
   };
 }
 
@@ -99,23 +141,34 @@ export function CaptainCard(props: {
   readonly now: number;
 }) {
   const { captain, presence } = props;
-  const { words, doing } = useLatest(captain.thread);
+  const { words, doing, precheck } = useLatest(captain.thread);
+  const posture = detectPosture(captain.role, captain.thread.title);
+  const roleLabel = stripPostureTag(captain.role);
   const isBusy = props.presenceOf(captain.thread) === "working";
   const crew = captain.workers;
   return (
     <div className="flex w-64 min-w-0 flex-col gap-2.5 px-1 py-2 text-xs">
       <div className="flex items-center gap-3">
         <PixelAvatar look={captain.look} className="size-11" />
-        <div className="min-w-0">
-          <div className="truncate font-medium text-foreground text-sm" dir="auto">
-            {captain.thread.title}
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-medium text-foreground text-sm" dir="auto">
+              {captain.thread.title}
+            </span>
+            {posture ? <PostureBadge posture={posture} /> : null}
           </div>
           <div className="truncate text-muted-foreground" dir="auto">
-            {captain.role || "Captain"}
+            {roleLabel || "Captain"}
           </div>
         </div>
       </div>
       <div className="grid gap-1.5">
+        {precheck
+          ? fact(
+              <ZapIcon className="size-3 text-sky-600 dark:text-sky-400" />,
+              <span className="truncate">Pre-check: {precheck.label}</span>,
+            )
+          : null}
         {isBusy && doing
           ? fact(
               <ActivityIcon className="size-3 text-emerald-600 dark:text-emerald-400" />,

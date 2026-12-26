@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
-# Builds Captains against the T3 Code version you have installed.
-#   curl -fsSL https://raw.githubusercontent.com/SoulSniper-V2/captains/main/install.sh | bash
-#   ./install.sh                 the same, from a clone
-#   ./install.sh 0.1.17          for a version it can't find by itself
+# Builds Hermes Captains against the T3 Code version you have installed.
+#   ./install.sh                 auto-detect desktop version
+#   ./install.sh 0.1.18          for a version it can't find by itself
 #   CAPTAINS_DIR=~/somewhere ./install.sh
 #
 # It writes to three places: ~/t3code-captains (the build), ~/.captains (this repo and, if you
 # don't have Vite+, a private copy of it) and ~/.t3/userdata/themes (the Moonlight theme).
 set -euo pipefail
 
-repo="https://github.com/SoulSniper-V2/captains.git"
+repo="https://github.com/ye-sandbox/hermes-captains.git"
 upstream="https://github.com/pingdotgg/t3code.git"
 home="$HOME/.captains"
 dir="${CAPTAINS_DIR:-$HOME/t3code-captains}"
-mark="Captains sidebar (added by install.sh)"
+mark="Hermes Captains sidebar (added by install.sh)"
 
 say() { printf '\n%s\n' "$*"; }
 die() { printf '\n%s\n' "$*" >&2; exit 1; }

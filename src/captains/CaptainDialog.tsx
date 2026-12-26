@@ -1,12 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  clampManagedRuntimeMode,
-  type EnvironmentId,
-  type ModelSelection,
-  type ProjectIconColor,
-  resolveEnvironmentMachineKind,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { clampManagedRuntimeMode } from "@t3tools/contracts/managedPolicy";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProjectIconColor } from "@t3tools/contracts/project";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { createModelSelection } from "@t3tools/shared/model";
 import { type ReactNode, useState } from "react";
 
@@ -39,6 +36,8 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { Textarea } from "../ui/textarea";
 import { cn } from "~/lib/utils";
 import { captainDefaultModel } from "./defaultModel";
+import { PostureBadge } from "./CaptainCard";
+import { detectPosture } from "./hermes";
 import {
   type Captain,
   cleanLabel,
@@ -143,6 +142,7 @@ export function CaptainDialog(props: {
   const [job, setJob] = useState("");
   const [look, setLook] = useState<CaptainLook>(() => captain?.look ?? randomLook());
   const [routine, setRoutine] = useState<RoutineDraft | null>(null);
+  const [selectedStarter, setSelectedStarter] = useState<Starter | null>(null);
   const labelOf = useScheduleLabel();
   const initialSection = captain ? captain.section : props.section;
   const [place, setPlace] = useState(
@@ -189,11 +189,14 @@ export function CaptainDialog(props: {
       : captainDefaultModel(settings, project, entries);
 
   const startFrom = (starter: Starter) => {
+    setSelectedStarter(starter);
     setName(starter.name);
     setRole(starter.role);
     setLook(starter.look);
     setJob(starter.job);
     setRoutine(starter.routine);
+    if (starter.section) setPlace(`${IN_SECTION}${starter.section}`);
+    else if (starter.section === null) setPlace(PLACE_TILE);
   };
 
   const cleanName = cleanLabel(name, 80);
@@ -247,6 +250,7 @@ export function CaptainDialog(props: {
       return;
     }
     if (!environment || !selection) return;
+    const activeStarter = selectedStarter?.job === job ? selectedStarter : null;
     const threadId = await create({
       ...traits,
       job: job.trim(),
@@ -255,6 +259,9 @@ export function CaptainDialog(props: {
       project,
       modelSelection: selection,
       routine: routine && { draft: routine, label: labelOf(routineSchedule(routine)) },
+      posture: activeStarter?.posture ?? detectPosture(role, cleanName),
+      skills: activeStarter?.skills ?? [],
+      mcpHint: activeStarter?.mcpHint ?? null,
       runtimeMode:
         clampManagedRuntimeMode(policy, settings.defaultRuntimeMode) ?? settings.defaultRuntimeMode,
     });
@@ -332,7 +339,8 @@ export function CaptainDialog(props: {
                       className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-border py-1 ps-1.5 pe-2.5 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-foreground/40 aria-pressed:bg-accent"
                     >
                       <PixelAvatar look={starter.look} className="size-5" />
-                      {starter.label}
+                      <span>{starter.label}</span>
+                      {starter.posture ? <PostureBadge posture={starter.posture} compact /> : null}
                     </button>
                   ))}
                 </div>
