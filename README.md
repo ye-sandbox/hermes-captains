@@ -39,18 +39,20 @@ Also remember: a custom frontend runs with your desktop app's permissions. Inspe
 
 ## Install & build
 
-Desktop T3 Code only (**View → Use Custom Frontend…** does not run on headless `t3 serve`).
+Desktop T3 Code only (**View → Use Custom Frontend…** does not run on headless `t3 serve`). See [`docs/custom-frontends.md`](docs/custom-frontends.md) (based on [t3.codes/docs/custom-frontends](https://t3.codes/docs/custom-frontends)) for both `dist/` builds and live-reload (`vp run dev:web`) setup, remote Tailscale/SSH usage, security notes, and recovery steps.
 
 ```sh
 ./install.sh 0.1.18
 ```
 
-Then in T3 Code Desktop:
-1. Open **View → Use Custom Frontend…**
-2. Select `~/t3code-captains/dist`
+Then in T3 Code Desktop (on Windows/Linux, press **Alt** to show the native menu bar):
+1. Open **View → Use Custom Frontend…** (PT-BR: **Exibir → Usar interface personalizada…**)
+2. Select `~/t3code-captains/dist` (or a local copy of `dist/` when building on a remote Linux host)
 3. Choose **Trust and Use**
 
-To revert at any time: **View → Restore Bundled Frontend**.
+Optional Moonlight theme: copy [`theme/moonlight.json`](theme/moonlight.json) and [`theme/moonlight.png`](theme/moonlight.png) once into `~/.t3/userdata/themes/` (Windows: `%USERPROFILE%\.t3\userdata\themes\`).
+
+To revert at any time: **View → Restore Bundled Frontend** (PT-BR: **Exibir → Restaurar interface integrada**).
 
 ## Verify Hermes profile alignment
 
