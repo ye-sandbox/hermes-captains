@@ -21,7 +21,8 @@ import {
   WORKING_KEY,
 } from "./captains.logic";
 import { detectPosture, detectPrecheckSignal, stripPostureTag, withPostureTag } from "./hermes";
-import { DEFAULT_ROUTINE, plannedRuns, routineSchedule } from "./routines";
+import { DEFAULT_ROUTINE, hasGateScript, hermesGateCommand, plannedRuns, routineSchedule } from "./routines";
+import { isRoutineValid } from "./RoutineFields";
 import { SPRITES } from "./sprites";
 import { STARTERS } from "./starters";
 
@@ -388,5 +389,38 @@ describe("routines", () => {
   it("leaves out paused tasks", () => {
     const schedule = routineSchedule(DEFAULT_ROUTINE);
     expect(plannedRuns([routine({ schedule, enabled: false })], week)).toEqual([]);
+  });
+
+  it("maps webhook cadence without requiring timeOfDay", () => {
+    const draft = { ...DEFAULT_ROUTINE, cadence: "webhook" as const, timeOfDay: "" };
+    expect(routineSchedule(draft)).toEqual({ type: "webhook", signature: null });
+    expect(isRoutineValid(draft)).toBe(true);
+    expect(isRoutineValid({ ...draft, prompt: "   " })).toBe(false);
+  });
+
+  it("wraps Hermes pre-check scripts into exit-code gate commands", () => {
+    const cmd = hermesGateCommand("github_steward_check.py");
+    expect(cmd).toContain("github_steward_check.py");
+    expect(cmd).toContain("HERMES_SCRIPTS_DIR");
+    expect(cmd).toContain("wakeAgent");
+    expect(cmd).toContain("is True else 1");
+    expect(hasGateScript({ gateScript: cmd })).toBe(true);
+    expect(hasGateScript({ gateScript: undefined })).toBe(false);
+  });
+
+  it("pre-configures zero-token gates on steward, obs, and sec starters", () => {
+    const expected = new Map([
+      ["steward", "github_steward_check.py"],
+      ["obs", "victorialogs_hourly_check.py"],
+      ["sec", "sec_triage_check.py"],
+    ]);
+    for (const [name, script] of expected) {
+      const starter = STARTERS.find((entry) => entry.name === name);
+      expect(starter?.routine?.gateScript).toContain(script);
+      expect(starter?.routine && isRoutineValid(starter.routine)).toBe(true);
+    }
+    for (const name of ["infra", "hunter", "review", "auto", "research"]) {
+      expect(STARTERS.find((entry) => entry.name === name)?.routine).toBeNull();
+    }
   });
 });

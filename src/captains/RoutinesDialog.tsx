@@ -1,4 +1,11 @@
-import { PauseIcon, PlayIcon, SkipForwardIcon, Trash2Icon } from "lucide-react";
+import {
+  CopyIcon,
+  PauseIcon,
+  PlayIcon,
+  SkipForwardIcon,
+  Trash2Icon,
+  WebhookIcon,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { ScheduledRelativeLabel } from "../settings/ScheduledRelativeLabel";
@@ -17,6 +24,7 @@ import { PixelAvatar } from "./PixelAvatar";
 import { isRoutineValid, RoutineFields, useScheduleLabel } from "./RoutineFields";
 import {
   DEFAULT_ROUTINE,
+  hasGateScript,
   isLive,
   type Routine,
   type RoutineDraft,
@@ -32,6 +40,7 @@ export function RoutineTiming({ routine }: { routine: Routine }) {
   return (
     <>
       {labelOf(task.schedule, timeZone, task.nextRunAt)}
+      {hasGateScript(task) ? " · gated" : null}
       {!isLive(task) ? (
         ` · ${task.blockedByPolicy ?? "paused"}`
       ) : task.nextRunAt === null ? null : (
@@ -51,11 +60,18 @@ export function RoutinesDialog(props: { readonly captain: Captain; readonly onCl
   const { addRoutine, runRoutine, toggleRoutine, deleteRoutine } = useCaptainActions();
   const [draft, setDraft] = useState<RoutineDraft>(DEFAULT_ROUTINE);
   const [busy, setBusy] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const act = async (work: Promise<boolean>) => {
     setBusy(true);
     const done = await work;
     setBusy(false);
     return done;
+  };
+  const copyWebhook = (taskId: string, url: string) => {
+    void navigator.clipboard?.writeText(url).then(() => {
+      setCopiedId(taskId);
+      window.setTimeout(() => setCopiedId((id) => (id === taskId ? null : id)), 1500);
+    });
   };
   const control = (label: string, icon: ReactNode, go: () => void) => (
     <Button
@@ -85,21 +101,55 @@ export function RoutinesDialog(props: { readonly captain: Captain; readonly onCl
           <ul className="grid grid-cols-1 gap-1">
             {routines.map((routine) => {
               const { task } = routine;
+              const isWebhook = task.schedule.type === "webhook";
+              const gated = hasGateScript(task);
+              const webhookUrl = task.webhook?.url ?? null;
               return (
                 <li key={task.id} className="flex items-center gap-1 rounded-lg border px-3 py-2">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm" dir="auto" title={task.prompt}>
-                      {task.prompt}
-                    </p>
+                    <div className="flex items-center gap-1.5">
+                      <p className="min-w-0 truncate text-sm" dir="auto" title={task.prompt}>
+                        {task.prompt}
+                      </p>
+                      {isWebhook ? (
+                        <span
+                          className="inline-flex shrink-0 items-center gap-0.5 rounded border border-indigo-500/35 bg-indigo-500/10 px-1 py-px font-medium text-[10px] text-indigo-700 dark:text-indigo-300"
+                          title={task.webhook?.path ?? "Webhook trigger"}
+                        >
+                          <WebhookIcon className="size-2.5" />
+                          Webhook
+                        </span>
+                      ) : gated ? (
+                        <span
+                          className="shrink-0 rounded border border-emerald-500/35 bg-emerald-500/10 px-1 py-px font-medium text-[10px] text-emerald-700 dark:text-emerald-300"
+                          title={`Gate: ${task.gateScript}`}
+                        >
+                          Gate
+                        </span>
+                      ) : null}
+                    </div>
                     <p className="truncate text-muted-foreground text-xs">
                       <RoutineTiming routine={routine} />
                     </p>
+                    {isWebhook && webhookUrl ? (
+                      <p className="truncate font-mono text-[10px] text-muted-foreground">
+                        {copiedId === task.id ? "Copied webhook URL" : webhookUrl}
+                      </p>
+                    ) : null}
                   </div>
-                  {control(
-                    "Run now",
-                    <SkipForwardIcon className="size-3.5" />,
-                    () => void act(runRoutine(routine)),
-                  )}
+                  {isWebhook
+                    ? webhookUrl
+                      ? control(
+                          "Copy webhook URL",
+                          <CopyIcon className="size-3.5" />,
+                          () => copyWebhook(task.id, webhookUrl),
+                        )
+                      : null
+                    : control(
+                        "Run now",
+                        <SkipForwardIcon className="size-3.5" />,
+                        () => void act(runRoutine(routine)),
+                      )}
                   {control(
                     task.enabled ? "Pause" : "Resume",
                     task.enabled ? (

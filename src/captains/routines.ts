@@ -3,7 +3,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   type ScheduledTask,
-  type ScheduledTaskUpsertSchedule,
+  type ScheduledTaskSchedule,
   scheduledTaskThreadMode,
 } from "@t3tools/contracts/scheduledTask";
 import { AsyncResult } from "effect/reactivity";
@@ -11,7 +11,7 @@ import { AsyncResult } from "effect/reactivity";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
 import { serverEnvironment } from "../../state/server";
 
-export type Cadence = "hourly" | "daily" | "weekdays" | "weekly";
+export type Cadence = "hourly" | "daily" | "weekdays" | "weekly" | "webhook";
 
 export interface RoutineDraft {
   readonly cadence: Cadence;
@@ -21,6 +21,8 @@ export interface RoutineDraft {
   /** 0 is Sunday. */
   readonly weekday: number;
   readonly prompt: string;
+  /** Optional shell command run before each timed run; wakes only if it exits 0. */
+  readonly gateScript: string;
 }
 
 export const DEFAULT_ROUTINE: RoutineDraft = {
@@ -30,11 +32,25 @@ export const DEFAULT_ROUTINE: RoutineDraft = {
   weekday: 1,
   prompt:
     "Regular check-in. Read your notes, check on your threads and your job, move things forward, and tell me only what changed or needs me.",
+  gateScript: "",
 };
+
+/**
+ * Wraps a Hermes zero-token pre-check script (which always exits 0 and prints
+ * `{"wakeAgent": bool}`) into a T3 Code `gateScript` (exit 0 = wake, exit 1 = skip).
+ */
+export function hermesGateCommand(scriptName: string): string {
+  const script = `\${HERMES_SCRIPTS_DIR:-$HOME/hermes-infra/deploy/scripts}/${scriptName}`;
+  return `python3 "${script}" | python3 -c "import json,sys; sys.exit(0 if json.load(sys.stdin).get('wakeAgent') is True else 1)"`;
+}
+
+export const hasGateScript = (task: Pick<ScheduledTask, "gateScript">) =>
+  Boolean(task.gateScript?.trim());
 
 export function routineSchedule(
   draft: RoutineDraft,
-): Extract<ScheduledTaskUpsertSchedule, { type: "interval" | "fixed_time" }> {
+): Extract<ScheduledTaskSchedule, { type: "interval" | "fixed_time" | "webhook" }> {
+  if (draft.cadence === "webhook") return { type: "webhook", signature: null };
   if (draft.cadence === "hourly")
     return { type: "interval", everyMs: Math.max(1, Math.round(draft.everyHours)) * 3_600_000 };
   const weekdays =

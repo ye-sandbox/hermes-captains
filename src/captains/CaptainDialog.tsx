@@ -258,7 +258,13 @@ export function CaptainDialog(props: {
       machine: environment.label,
       project,
       modelSelection: selection,
-      routine: routine && { draft: routine, label: labelOf(routineSchedule(routine)) },
+      routine: routine && {
+        draft: routine,
+        label:
+          routine.cadence !== "webhook" && routine.gateScript.trim()
+            ? `${labelOf(routineSchedule(routine))} (gated)`
+            : labelOf(routineSchedule(routine)),
+      },
       posture: activeStarter?.posture ?? detectPosture(role, cleanName),
       skills: activeStarter?.skills ?? [],
       mcpHint: activeStarter?.mcpHint ?? null,

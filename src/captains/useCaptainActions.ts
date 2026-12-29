@@ -144,8 +144,9 @@ export function useCaptainActions() {
       "environmentId" | "id" | "projectId" | "title" | "modelSelection" | "runtimeMode"
     >,
     draft: RoutineDraft,
-  ) =>
-    landed(
+  ) => {
+    const gateScript = draft.cadence === "webhook" ? "" : draft.gateScript.trim();
+    return landed(
       "Could not save the routine",
       await upsertTask({
         environmentId: thread.environmentId,
@@ -162,9 +163,11 @@ export function useCaptainActions() {
           modelSelection: thread.modelSelection,
           runtimeMode: thread.runtimeMode,
           interactionMode: "default",
+          ...(gateScript ? { gateScript } : {}),
         },
       }),
     );
+  };
 
   const create = async (input: NewCaptain): Promise<ThreadId | null> => {
     const { environmentId, modelSelection, runtimeMode } = input;

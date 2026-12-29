@@ -13,6 +13,7 @@ const CADENCES: ReadonlyArray<{ readonly value: Cadence; readonly label: string 
   { value: "daily", label: "Every day" },
   { value: "weekly", label: "Every week" },
   { value: "hourly", label: "Every few hours" },
+  { value: "webhook", label: "On webhook" },
 ];
 
 /** "Weekdays at 9:00 AM", or "Every 4 hours" where the stock label counts minutes. */
@@ -77,7 +78,7 @@ export function RoutineFields(props: {
             </SelectPopup>
           </Select>
         ) : null}
-        {value === null ? null : value.cadence === "hourly" ? (
+        {value === null || value.cadence === "webhook" ? null : value.cadence === "hourly" ? (
           <Input
             type="number"
             aria-label="Hours between runs"
@@ -98,13 +99,40 @@ export function RoutineFields(props: {
         )}
       </div>
       {value === null ? null : (
-        <Textarea
-          aria-label="What to do on each run"
-          dir="auto"
-          rows={2}
-          value={value.prompt}
-          onChange={(event) => patch({ prompt: event.target.value })}
-        />
+        <>
+          <Textarea
+            aria-label="What to do on each run"
+            dir="auto"
+            rows={2}
+            value={value.prompt}
+            onChange={(event) => patch({ prompt: event.target.value })}
+          />
+          {value.cadence === "webhook" ? (
+            <p className="text-muted-foreground text-xs">
+              Runs on each HTTP POST to this routine&apos;s webhook URL. Prompt can use{" "}
+              <code>{"{{body.path}}"}</code>, <code>{"{{headers.name}}"}</code>, or{" "}
+              <code>{"{{body}}"}</code>. Copy the URL and configure HMAC signing in Settings &rarr;
+              Scheduled Tasks.
+            </p>
+          ) : (
+            <div className="grid gap-1">
+              <Input
+                id={`${id}-gate`}
+                type="text"
+                dir="ltr"
+                className="font-mono text-xs"
+                aria-label="Optional gate script (exit 0 to wake)"
+                placeholder='test -n "$(git status --porcelain)"'
+                value={value.gateScript}
+                onChange={(event) => patch({ gateScript: event.target.value })}
+              />
+              <p className="text-muted-foreground text-xs">
+                Optional zero-token gate: shell command run before each timed run; the captain wakes
+                only if it exits 0.
+              </p>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -112,4 +140,5 @@ export function RoutineFields(props: {
 
 export const isRoutineValid = (draft: RoutineDraft) =>
   draft.prompt.trim().length > 0 &&
-  (draft.cadence === "hourly" ? draft.everyHours >= 1 : /^\d{2}:\d{2}$/u.test(draft.timeOfDay));
+  (draft.cadence === "webhook" ||
+    (draft.cadence === "hourly" ? draft.everyHours >= 1 : /^\d{2}:\d{2}$/u.test(draft.timeOfDay)));

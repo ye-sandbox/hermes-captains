@@ -12,14 +12,15 @@ It adds permanent captains with pixel faces, sections, routines, and drag-and-dr
 - **8 Hermes-aligned starter profiles (`src/captains/starters.ts`):**
   | Starter | Profile | Posture | Section | Default routine |
   | --- | --- | --- | --- | --- |
-  | `steward` | `project-steward` | `RO` | Top (tile) | `null` (wake via zero-token pre-check) |
+  | `steward` | `project-steward` | `RO` | Top (tile) | Weekdays 09:00 (`gateScript`: `github_steward_check.py`) |
   | `infra` | `infra-ops` | `OPS` | `Ops` | `null` (on-demand, plan → confirm → apply) |
-  | `obs` | `observability` | `RO` | `Ops` | `null` (wake via VictoriaLogs gate) |
-  | `sec` | `sec-triage` | `RO` | `Security` | `null` (wake via `infra-agent-check`) |
+  | `obs` | `observability` | `RO` | `Ops` | Hourly (`gateScript`: `victorialogs_hourly_check.py`) |
+  | `sec` | `sec-triage` | `RO` | `Security` | Every 6 h (`gateScript`: `sec_triage_check.py`) |
   | `hunter` | `exposure-hunter` | `SBX` | `Security` | `null` (isolated Docker sandbox) |
   | `review` | `code-reviewer` | `RO` | `Engineering` | `null` (on-demand PR/secret audit) |
   | `auto` | `automation-builder` | `SBX` | `Engineering` | `null` (worktree/Docker + unit tests) |
   | `research` | `research-curator` | `RO` | `Engineering` | `null` (ADRs & synthesis) |
+- **Native `gateScript` & `webhook` routines (`RoutineFields.tsx`, `routines.ts`):** Create zero-token gated timed routines (only wakes the captain on exit `0`) or HTTP webhook triggers directly from the captain dialog, with `Gate` / `Webhook` badges and one-click webhook URL copy in `RoutinesDialog`. Default Hermes gates resolve `${HERMES_SCRIPTS_DIR:-$HOME/hermes-infra/deploy/scripts}/<script>.py` and convert `{"wakeAgent": true|false}` JSON output into exit codes `0`/`1`.
 - **Posture badges (`RO` / `SBX` / `OPS`):** Encoded cleanly in `ThreadGroup.name` (`name: [RO] Subtitle @ Section`) so they sync across T3 Code clients without modifying the backend schema, rendered on starter buttons, sidebar rows, tiles, and hover cards.
 - **Pre-check signal detection (`src/captains/hermes.ts`):** Hover cards highlight when the latest turn came from a `TaskEnvelope` / `Dispatch Candidate:`, `Escalation Candidate:`, VictoriaLogs check, drift check (`infra-agent-check`), or `[SILENT]` gate.
 - **Dual-layer memory guidance (`captainBrief`):** Directs captains to use `vaultx-memory` MCP (`memory_search`/`memory_get` for `RO`; plus `memory_record`/`memory_supersede` for `SBX`/`OPS`, tagged `source: "t3code:<name>"`) for shared long-term memory, keeping `CAPTAIN.md` strictly for live queue/thread state.
